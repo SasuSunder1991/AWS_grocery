@@ -1,13 +1,16 @@
 # ==========================================
-# 1. Application Load Balancer erstellen
+# GroceryMate - Multi-AZ Load Balancer
 # ==========================================
 
+# 1. Application Load Balancer
 resource "aws_lb" "grocerymate" {
   name               = "grocerymate-alb"
   internal           = false
   load_balancer_type = "application"
 
-  security_groups = [aws_security_group.alb.id]
+  security_groups = [
+    aws_security_group.alb.id
+  ]
 
   subnets = [
     aws_subnet.public_1.id,
@@ -19,11 +22,7 @@ resource "aws_lb" "grocerymate" {
   }
 }
 
-
-# ==========================================
-# 2. Target Group erstellen
-# ==========================================
-
+# 2. Target Group
 resource "aws_lb_target_group" "grocerymate" {
   name        = "grocerymate-tg"
   port        = 5000
@@ -35,7 +34,8 @@ resource "aws_lb_target_group" "grocerymate" {
     enabled             = true
     path                = "/"
     protocol            = "HTTP"
-    matcher             = "200-399"
+    port                = "traffic-port"
+    matcher             = "200"
     interval            = 30
     timeout             = 5
     healthy_threshold   = 2
@@ -47,22 +47,7 @@ resource "aws_lb_target_group" "grocerymate" {
   }
 }
 
-
-# ==========================================
-# 3. EC2 bei Target Group registrieren
-# ==========================================
-
-resource "aws_lb_target_group_attachment" "grocerymate" {
-  target_group_arn = aws_lb_target_group.grocerymate.arn
-  target_id        = aws_instance.grocerymate.id
-  port             = 5000
-}
-
-
-# ==========================================
-# 4. HTTP Listener auf Port 80 erstellen
-# ==========================================
-
+# 3. HTTP Listener
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.grocerymate.arn
   port              = 80

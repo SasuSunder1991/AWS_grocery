@@ -1,5 +1,16 @@
+
 # ==========================================
-# 1. Security Group für den Load Balancer
+# GroceryMate - Security Groups
+# CloudFront Variante B
+# ==========================================
+
+# 1. AWS CloudFront Prefix List suchen
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  name = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
+# ==========================================
+# 2. Security Group für ALB
 # ==========================================
 
 resource "aws_security_group" "alb" {
@@ -7,13 +18,16 @@ resource "aws_security_group" "alb" {
   description = "Security Group for Application Load Balancer"
   vpc_id      = aws_vpc.main.id
 
-  # Eingehender Verkehr: HTTP Port 80
+  # HTTP Port 80 nur von CloudFront
   ingress {
-    description = "Allow HTTP from Internet"
+    description = "HTTP from CloudFront only"
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+
+    prefix_list_ids = [
+      data.aws_ec2_managed_prefix_list.cloudfront.id
+    ]
   }
 
   # Ausgehender Verkehr
@@ -30,9 +44,8 @@ resource "aws_security_group" "alb" {
   }
 }
 
-
 # ==========================================
-# 2. Security Group für EC2 (Flask)
+# 3. Security Group für EC2 (Flask)
 # ==========================================
 
 resource "aws_security_group" "ec2" {
@@ -40,14 +53,16 @@ resource "aws_security_group" "ec2" {
   description = "Allow Flask traffic from ALB"
   vpc_id      = aws_vpc.main.id
 
-  # Eingehender Verkehr: Flask Port 5000
-  # Nur vom Load Balancer erlaubt
+  # Flask Port 5000 nur vom ALB
   ingress {
     description     = "Flask from ALB"
     from_port       = 5000
     to_port         = 5000
     protocol        = "tcp"
-    security_groups = [aws_security_group.alb.id]
+
+    security_groups = [
+      aws_security_group.alb.id
+    ]
   }
 
   # Ausgehender Verkehr
@@ -63,19 +78,3 @@ resource "aws_security_group" "ec2" {
     Name = "grocerymate-ec2-sg"
   }
 }
-
-
-
-
-
-
-/*
-1. ALB Security Group: Erlaubt HTTP-Verbindungen aus dem Internet auf Port 80.
-2. EC2 Security Group: Erlaubt Verbindungen auf Port 5000 nur vom Load Balancer.
-LB Security Group	EC2 Security Group
-
-              	          ALB Security Group	      EC2 Security Group
-Terraform-Name	               alb	                   ec2
-Port	                       80	                   5000
-Wer darf zugreifen?	          Internet	              Nur ALB
-*/

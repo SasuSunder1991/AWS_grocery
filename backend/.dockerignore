@@ -1,0 +1,15 @@
+.env
+.env.*
+.venv/
+venv/
+.idea/
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
+infrastructure/
+db_backup/
+logs/
+*.log
+*.tfstate
+*.tfstate.*

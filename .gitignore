@@ -1,5 +1,40 @@
-.idea/aws.xml
-frontend/frontend-build.zip
-frontend/temp_extract/
-frontend/src/config.js~
-venv/
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+
+# Python
+**/.venv/
+**/venv/
+__pycache__/
+*.pyc
+
+# Secrets
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# IDE
+.idea/
+*.iml
+
+# Database backups
+db_backup/
+*.dump
+*.sql
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Lambda ZIP
+lambda/*.zip
+
+# Temporary files
+*~

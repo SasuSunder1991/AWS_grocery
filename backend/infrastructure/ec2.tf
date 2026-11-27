@@ -1,3 +1,8 @@
+
+# ==========================================
+# GroceryMate - EC2 mit EBS-Verschlüsselung
+# ==========================================
+
 # Aktuelles Amazon Linux 2023 AMI suchen
 data "aws_ami" "amazon_linux" {
   most_recent = true
@@ -8,23 +13,13 @@ data "aws_ami" "amazon_linux" {
     values = ["al2023-ami-2023.*-x86_64"]
   }
 
-  filter {
+  filter {    
     name   = "virtualization-type"
     values = ["hvm"]
   }
 }
 
-# EC2-Server für GroceryMate
-resource "aws_instance" "grocerymate" {
-  ami                    = data.aws_ami.amazon_linux.id
-  instance_type          = "t3.micro"
-  subnet_id              = aws_subnet.public_1.id
-  vpc_security_group_ids = [aws_security_group.ec2.id]
 
-  tags = {
-    Name = "grocerymate-ec2"
-  }
-}
 /*
 Terraform-Code	                      Erklärung
 data "aws_ami"	                      Sucht ein passendes Amazon-Linux-Image
