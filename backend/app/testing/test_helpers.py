@@ -5,7 +5,7 @@ from app.helpers import to_dict, format_validation_error
 
 def test_to_dict_success():
     model = Mock()
-    model.dict.return_value = {"name": "Apple"}
+    model.dict.return_value = {"name": "Banana"}
 
     result = to_dict(model)
 
