@@ -9,7 +9,7 @@ resource "aws_launch_template" "grocerymate" {
 
 
   user_data = base64encode(file("${path.module}/user_data.sh"))
-  
+
   # IAM Instance Profile
   iam_instance_profile {
     name = aws_iam_instance_profile.grocerymate.name

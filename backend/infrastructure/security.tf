@@ -55,10 +55,10 @@ resource "aws_security_group" "ec2" {
 
   # Flask Port 5000 nur vom ALB
   ingress {
-    description     = "Flask from ALB"
-    from_port       = 5000
-    to_port         = 5000
-    protocol        = "tcp"
+    description = "Flask from ALB"
+    from_port   = 5000
+    to_port     = 5000
+    protocol    = "tcp"
 
     security_groups = [
       aws_security_group.alb.id

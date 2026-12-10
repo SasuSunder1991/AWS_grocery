@@ -18,7 +18,7 @@ resource "aws_cloudwatch_metric_alarm" "high_cpu" {
     InstanceId = "i-0cc9459736d63d6af"
   }
 
-  alarm_actions = [aws_sns_topic.grocerymate_alerts.arn]
+  alarm_actions      = [aws_sns_topic.grocerymate_alerts.arn]
   treat_missing_data = "notBreaching"
 }
 
@@ -37,7 +37,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_5xx" {
     LoadBalancer = aws_lb.grocerymate.arn_suffix
   }
 
-  alarm_actions = [aws_sns_topic.grocerymate_alerts.arn]
+  alarm_actions      = [aws_sns_topic.grocerymate_alerts.arn]
   treat_missing_data = "notBreaching"
 }
 
@@ -57,7 +57,7 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_targets" {
     TargetGroup  = aws_lb_target_group.grocerymate.arn_suffix
   }
 
-  alarm_actions = [aws_sns_topic.grocerymate_alerts.arn]
+  alarm_actions      = [aws_sns_topic.grocerymate_alerts.arn]
   treat_missing_data = "notBreaching"
 }
 
@@ -72,7 +72,7 @@ resource "aws_cloudwatch_metric_alarm" "application_errors" {
   statistic           = "Sum"
   threshold           = 0
 
-  alarm_actions = [aws_sns_topic.grocerymate_alerts.arn]
+  alarm_actions      = [aws_sns_topic.grocerymate_alerts.arn]
   treat_missing_data = "notBreaching"
 }
 
