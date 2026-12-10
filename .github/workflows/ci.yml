@@ -36,7 +36,9 @@ jobs:
       - name: Run Unit Tests
         working-directory: backend
         env:
-          POSTGRES_URI: "postgresql://test:test@localhost:5432/testdb"
+           POSTGRES_URI: ${{ secrets.POSTGRES_URI }}
+           APP_ENVIRONMENT: ${{ vars.APP_ENVIRONMENT }}
+           AWS_REGION: ${{ vars.AWS_REGION }}
         run: python -m pytest app/testing/ -v
 
       - name: Setup Docker Buildx
