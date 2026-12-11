@@ -108,6 +108,10 @@ jobs:
 
       - name: Terraform Plan
         run: |
-          terraform plan -input=false -no-color > "$RUNNER_TEMP/terraform-plan.log" 2>&1
-          grep -E '^Plan:|^No changes' "$RUNNER_TEMP/terraform-plan.log"
-        
+          if terraform plan -input=false -no-color > "$RUNNER_TEMP/terraform-plan.log" 2>&1; then
+            grep -E '^Plan:|^No changes' "$RUNNER_TEMP/terraform-plan.log"
+          else
+            echo "Terraform Plan failed."
+            grep -oE '(ec2|iam|s3|rds|cloudfront|cloudwatch|logs|sns|autoscaling|elasticloadbalancing):[A-Za-z0-9]+' "$RUNNER_TEMP/terraform-plan.log" | sort -u || true
+            exit 1
+          fi
