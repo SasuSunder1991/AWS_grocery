@@ -85,7 +85,7 @@ resource "aws_iam_role_policy" "github_terraform_plan" {
         ]
         Resource = "*"
       },
-       {
+      {
         Sid      = "TerraformStateList"
         Effect   = "Allow"
         Action   = "s3:ListBucket"
