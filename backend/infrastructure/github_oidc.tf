@@ -84,6 +84,28 @@ resource "aws_iam_role_policy" "github_terraform_plan" {
           "cloudfront:GetOriginRequestPolicy"
         ]
         Resource = "*"
+      },
+       {
+        Sid      = "TerraformStateList"
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = "arn:aws:s3:::grocerymate-terraform-state-614099836812"
+      },
+      {
+        Sid      = "TerraformStateRead"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "arn:aws:s3:::grocerymate-terraform-state-614099836812/grocerymate/terraform.tfstate"
+      },
+      {
+        Sid    = "TerraformStateLock"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
+        ]
+        Resource = "arn:aws:s3:::grocerymate-terraform-state-614099836812/grocerymate/terraform.tfstate.tflock"
       }
     ]
   })
