@@ -6,6 +6,9 @@ resource "aws_autoscaling_group" "grocerymate" {
   max_size         = 2
   desired_capacity = 2
 
+  health_check_type         = "ELB"
+  health_check_grace_period = 300
+
   # Private Subnetze in zwei AZs
   vpc_zone_identifier = [
     aws_subnet.private_1.id,
@@ -15,10 +18,19 @@ resource "aws_autoscaling_group" "grocerymate" {
   # Launch Template
   launch_template {
     id      = aws_launch_template.grocerymate.id
-    version = "$Latest"
+    version = aws_launch_template.grocerymate.latest_version
   }
   # Verbindung mit der Traget Group
   target_group_arns = [
     aws_lb_target_group.grocerymate.arn
   ]
+  instance_refresh {
+    strategy = "Rolling"
+
+    preferences {
+      min_healthy_percentage = 50
+      instance_warmup        = 300
+    }
+  }
+
 }
