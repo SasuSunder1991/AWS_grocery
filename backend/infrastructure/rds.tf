@@ -33,7 +33,8 @@ resource "aws_db_instance" "grocerymate" {
   vpc_security_group_ids = [aws_security_group.rds.id]
 
   multi_az = false
-
+  apply_immediately = true
+ 
   backup_retention_period = 1
   backup_window           = "21:16-21:46"
   copy_tags_to_snapshot   = true
