@@ -1,23 +1,29 @@
 #!/bin/bash
 set -e
 
-# Docker und Git installieren
-dnf install -y docker git
+# Docker und AWS CLIinstallieren
+dnf install -y docker awscli2
 
 # Docker starten
 systemctl enable --now docker
 
-# GroceryMate herunterladen
-git clone --branch version2 https://github.com/SasuSunder1991/AWS_grocery.git /opt/grocerymate
+# ECR-Konfiguration
+AWS_REGION="eu-central-1"
+ECR_REGISTRY="614099836812.dkr.ecr.eu-central-1.amazonaws.com"
+IMAGE_URI="$ECR_REGISTRY/grocerymate-backend:${app_image_tag}"
 
-# Backend-Verzeichnis öffnen
-cd /opt/grocerymate/backend
+# Bei Amazon ECR anmelden
+aws ecr get-login-password --region "$AWS_REGION" \
+  | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
-# Docker-Image erstellen
-docker build -t grocerymate-app .
+# Docker-Image aus ECR herunterladen
+docker pull "$IMAGE_URI"
+
 
 # GroceryMate-Container starten
 docker run -d --restart always \
   --name grocerymate \
+  -e DEPLOYMENT_ENV=aws \
+  -e AWS_DEFAULT_REGION=eu-central-1 \
   -p 5000:5000 \
-  grocerymate-app
+  "$IMAGE_URI"

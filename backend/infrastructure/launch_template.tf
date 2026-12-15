@@ -8,7 +8,9 @@ resource "aws_launch_template" "grocerymate" {
   instance_type = "t2.micro"
 
 
-  user_data = base64encode(file("${path.module}/user_data.sh"))
+  user_data = base64encode(templatefile("${path.module}/user_data.sh", {
+    app_image_tag = var.app_image_tag
+  }))
 
   # IAM Instance Profile
   iam_instance_profile {
