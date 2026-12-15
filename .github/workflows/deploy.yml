@@ -24,6 +24,9 @@ jobs:
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
 
+    outputs:
+      image_tag: ${{ steps.build.outputs.image_tag }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -38,15 +41,81 @@ jobs:
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
-        
+
       - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Build and push Docker image
+        id: build
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG ./backend
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" ./backend
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+  terraform-deploy:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: production
+
+    concurrency:
+      group: grocerymate-production
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        working-directory: backend/infrastructure
+        shell: bash
+
+    env:
+      TF_VAR_app_image_tag: ${{ needs.deploy.outputs.image_tag }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - name: Configure AWS production credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_PRODUCTION_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Plan
+        run: |
+          if terraform plan -input=false -no-color -out=tfplan > "$RUNNER_TEMP/terraform-plan.log" 2>&1; then
+            grep -E '^(Plan:|No changes)' "$RUNNER_TEMP/terraform-plan.log" || true
+          else
+            echo "Terraform Plan failed."
+            exit 1
+          fi
+
+      - name: Check for resource deletion
+        run: |
+          terraform show -json tfplan | jq -e \
+            '[.resource_changes[]? | select(.change.actions | index("delete"))] | length == 0'
+
+      - name: Terraform Apply
+        if: ${{ vars.ENABLE_TERRAFORM_APPLY == 'true' }}
+        run: |
+          if terraform apply -input=false tfplan > "$RUNNER_TEMP/terraform-apply.log" 2>&1; then
+            echo "Terraform Apply successful."
+          else
+            echo "Terraform Apply failed."
+            exit 1
+          fi
