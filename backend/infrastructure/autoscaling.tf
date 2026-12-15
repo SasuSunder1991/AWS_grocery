@@ -1,4 +1,4 @@
-# Grocerymate -AutoScaling Group
+# GroceryMate - Auto Scaling Group
 resource "aws_autoscaling_group" "grocerymate" {
   name = "grocerymate-asg"
 
@@ -13,17 +13,19 @@ resource "aws_autoscaling_group" "grocerymate" {
   vpc_zone_identifier = [
     aws_subnet.private_1.id,
     aws_subnet.private_2.id,
-
   ]
+
   # Launch Template
   launch_template {
     id      = aws_launch_template.grocerymate.id
     version = aws_launch_template.grocerymate.latest_version
   }
-  # Verbindung mit der Traget Group
+
+  # Verbindung mit der Target Group
   target_group_arns = [
     aws_lb_target_group.grocerymate.arn
   ]
+
   instance_refresh {
     strategy = "Rolling"
 
@@ -33,4 +35,9 @@ resource "aws_autoscaling_group" "grocerymate" {
     }
   }
 
+  depends_on = [
+    aws_route_table_association.private_1,
+    aws_route_table_association.private_2,
+    aws_iam_role_policy_attachment.grocerymate_ecr_read
+  ]
 }
