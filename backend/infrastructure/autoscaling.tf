@@ -32,5 +32,9 @@ resource "aws_autoscaling_group" "grocerymate" {
       instance_warmup        = 300
     }
   }
-
+depends_on = [
+  aws_route_table_association.private_1,
+  aws_route_table_association.private_2,
+  aws_iam_role_policy_attachment.grocerymate_ecr_read
+]
 }
