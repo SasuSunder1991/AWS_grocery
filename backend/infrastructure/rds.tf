@@ -32,7 +32,8 @@ resource "aws_db_instance" "grocerymate" {
   db_subnet_group_name   = aws_db_subnet_group.grocerymate.name
   vpc_security_group_ids = [aws_security_group.rds.id]
 
-  multi_az = false
+  multi_az           = false
+  apply_immediately = true
 
   backup_retention_period = 1
   backup_window           = "21:16-21:46"
