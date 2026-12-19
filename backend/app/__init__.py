@@ -1,4 +1,3 @@
-
 import logging
 import shutil
 import tempfile
@@ -385,22 +384,12 @@ def create_app():
     app.register_blueprint(config_bp)
 
     def inject_backend_url():
-        """Get backend URL from current request."""
+        public_url = os.getenv("PUBLIC_BASE_URL")
+        if public_url:
+            return public_url.rstrip("/")
 
-        proto = request.headers.get(
-            "X-Forwarded-Proto",
-            request.scheme
-        )
-
-        host = request.headers.get(
-            "X-Forwarded-Host",
-            request.host
-        )
-
-        print(
-            f"Resolved URL - Proto: {proto}, Host: {host}"
-        )
-
+        proto = request.headers.get("X-Forwarded-Proto", request.scheme)
+        host = request.headers.get("X-Forwarded-Host", request.host)
         return f"{proto}://{host}"
 
     @app.route("/", defaults={"path": ""})
