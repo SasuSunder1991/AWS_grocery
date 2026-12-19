@@ -58,6 +58,8 @@ resource "aws_cloudfront_distribution" "grocerymate" {
 
     cache_policy_id = data.aws_cloudfront_cache_policy.disabled.id
 
+    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+
     response_headers_policy_id = aws_cloudfront_response_headers_policy.grocerymate_https.id
   }
 
