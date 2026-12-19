@@ -7,9 +7,9 @@ resource "aws_launch_template" "grocerymate" {
   image_id      = data.aws_ami.amazon_linux.id
   instance_type = "t2.micro"
 
-
   user_data = base64encode(templatefile("${path.module}/user_data.sh", {
-    app_image_tag = var.app_image_tag
+    app_image_tag   = var.app_image_tag
+    public_base_url = "https://${aws_cloudfront_distribution.grocerymate.domain_name}"
   }))
 
   # IAM Instance Profile

@@ -51,29 +51,6 @@ resource "aws_internet_gateway" "main" {
 }
 
 # ==========================================
-# NAT Gateway für private EC2-Instances
-# ==========================================
-
-resource "aws_eip" "nat" {
-  domain = "vpc"
-
-  tags = {
-    Name = "grocerymate-nat-eip"
-  }
-}
-
-resource "aws_nat_gateway" "main" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public_1.id
-
-  depends_on = [aws_internet_gateway.main]
-
-  tags = {
-    Name = "grocerymate-nat"
-  }
-}
-
-# ==========================================
 # Public Route Table
 # ==========================================
 
@@ -129,6 +106,126 @@ resource "aws_subnet" "private_2" {
 }
 
 # ==========================================
+# Security Group für NAT Instance
+# ==========================================
+
+resource "aws_security_group" "nat" {
+  name        = "grocerymate-nat-sg"
+  description = "Internet access for private EC2 instances"
+  vpc_id      = aws_vpc.main.id
+
+  # HTTP aus privaten Subnetzen erlauben
+  ingress {
+    from_port = 80
+    to_port   = 80
+    protocol  = "tcp"
+
+    cidr_blocks = [
+      aws_subnet.private_1.cidr_block,
+      aws_subnet.private_2.cidr_block
+    ]
+  }
+
+  # HTTPS aus privaten Subnetzen erlauben
+  ingress {
+    from_port = 443
+    to_port   = 443
+    protocol  = "tcp"
+
+    cidr_blocks = [
+      aws_subnet.private_1.cidr_block,
+      aws_subnet.private_2.cidr_block
+    ]
+  }
+
+  # Ausgehenden HTTP-Verkehr erlauben
+  egress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  # Ausgehenden HTTPS-Verkehr erlauben
+  egress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "grocerymate-nat-sg"
+  }
+}
+
+# ==========================================
+# NAT Instance für private EC2-Instances
+# ==========================================
+
+resource "aws_instance" "nat" {
+  ami                         = "ami-02d29c1410f4543e3"
+  instance_type               = "t3.micro"
+  subnet_id                   = aws_subnet.public_1.id
+  associate_public_ip_address = true
+  source_dest_check           = false
+
+  vpc_security_group_ids = [
+    aws_security_group.nat.id
+  ]
+
+  # EBS-Verschlüsselung
+  root_block_device {
+    encrypted   = true
+    volume_type = "gp3"
+  }
+
+  # IMDSv2 erzwingen
+  metadata_options {
+    http_tokens = "required"
+  }
+
+  # NAT automatisch konfigurieren
+  user_data = <<-EOF
+    #!/bin/bash
+    set -e
+
+    dnf install -y iptables-services
+    systemctl enable --now iptables
+
+    # IP-Forwarding aktivieren
+    echo "net.ipv4.ip_forward=1" > /etc/sysctl.d/99-nat.conf
+    sysctl -p /etc/sysctl.d/99-nat.conf
+
+    # Netzwerkschnittstelle ermitteln
+    IFACE=$(ip route show default | awk '{print $5; exit}')
+
+    # Forwarding-Regeln konfigurieren
+    iptables -P FORWARD DROP
+    iptables -F FORWARD
+
+    iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+    # Internetzugriff für private Subnetze
+    for CIDR in 10.0.3.0/24 10.0.4.0/24; do
+      iptables -A FORWARD -s "$CIDR" -p tcp -m multiport --dports 80,443 -j ACCEPT
+      iptables -t nat -A POSTROUTING -s "$CIDR" -o "$IFACE" -j MASQUERADE
+    done
+
+    # Konfiguration dauerhaft speichern
+    service iptables save
+  EOF
+
+  depends_on = [
+    aws_route_table_association.public_1
+  ]
+
+  tags = {
+    Name = "grocerymate-nat-instance"
+  }
+}
+
+# ==========================================
 # Private Route Table
 # ==========================================
 
@@ -136,8 +233,8 @@ resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
   route {
-    cidr_block     = "0.0.0.0/0"
-    nat_gateway_id = aws_nat_gateway.main.id
+    cidr_block           = "0.0.0.0/0"
+    network_interface_id = aws_instance.nat.primary_network_interface_id
   }
 
   tags = {

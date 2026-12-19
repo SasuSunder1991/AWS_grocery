@@ -2,7 +2,7 @@
 set -e
 
 # Docker und AWS CLIinstallieren
-dnf install -y docker awscli2
+dnf install -y docker awscli-2
 
 # Docker starten
 systemctl enable --now docker
@@ -22,6 +22,7 @@ docker pull "$IMAGE_URI"
 
 # GroceryMate-Container starten
 docker run -d --restart always \
+  -e PUBLIC_BASE_URL="${public_base_url}" \
   --name grocerymate \
   -e DEPLOYMENT_ENV=aws \
   -e AWS_DEFAULT_REGION=eu-central-1 \

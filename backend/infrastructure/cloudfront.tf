@@ -2,7 +2,16 @@
 # ==========================================
 # GroceryMate - CloudFront HTTPS
 # ==========================================
+resource "aws_cloudfront_response_headers_policy" "grocerymate_https" {
+  name = "grocerymate-https-policy"
 
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = "upgrade-insecure-requests"
+      override                = false
+    }
+  }
+}
 # Cache deaktivieren
 data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
@@ -50,6 +59,8 @@ resource "aws_cloudfront_distribution" "grocerymate" {
     cache_policy_id = data.aws_cloudfront_cache_policy.disabled.id
 
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.grocerymate_https.id
   }
 
   restrictions {
