@@ -164,7 +164,7 @@ resource "aws_security_group" "nat" {
 # ==========================================
 
 resource "aws_instance" "nat" {
-  ami                         = data.aws_ami.amazon_linux.id
+  ami                         = "ami-02d29c1410f4543e3"
   instance_type               = "t3.micro"
   subnet_id                   = aws_subnet.public_1.id
   associate_public_ip_address = true
