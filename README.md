@@ -44,42 +44,111 @@ Die bestehende GroceryMate-Anwendung wurde von mir für den Betrieb in AWS einge
 - Automatisierte Code- und Infrastrukturprüfung, Image-Build und freigabepflichtiges Deployment mit GitHub Actions.
 - Sichere Verwaltung der Datenbankzugangsdaten sowie Beobachtbarkeit und nachvollziehbare Fehlerdiagnose.
 
+
 ## Architektur
 
 ```mermaid
-flowchart TD
-    U["Browser"] -->|HTTPS| CF["Amazon CloudFront"]
-    CF -->|HTTP 80| ALB
-    subgraph VPC["VPC – eu-central-1"]
-        subgraph PUB["Public Subnets – AZ a und AZ b"]
-            ALB["Application Load Balancer"]
-            NAT["NAT-EC2 – AZ a"]
-        end
-        subgraph PRIV["Private Subnets – AZ a und AZ b"]
-            subgraph ASG["Auto Scaling Group – 2 Instanzen"]
-                A["EC2 / Docker / Gunicorn – AZ a"]
-                B["EC2 / Docker / Gunicorn – AZ b"]
+flowchart TB
+
+    USER["🌐 Internet / Nutzer"]
+
+    subgraph AWS["AWS Cloud"]
+        CF["🟣 Amazon CloudFront"]
+
+        subgraph REGION["AWS Region Frankfurt – eu-central-1"]
+
+            subgraph VPC["VPC – 10.0.0.0/16"]
+
+                IGW["🔗 Internet Gateway"]
+
+                subgraph PUBLIC["Public Subnets"]
+                    ALB["🟣 Application Load Balancer<br/>AZ A + AZ B<br/>ALB-SG: nur CloudFront"]
+                    NAT["🟠 NAT-Instanz<br/>EC2 t3.micro – AZ A"]
+                end
+
+                subgraph PRIVATE["Private Subnets"]
+
+                    subgraph ASG["Auto Scaling Group – 2 Instanzen"]
+
+                        subgraph AZA["AZ A – eu-central-1a<br/>10.0.3.0/24"]
+                            EC2A["🟠 Amazon EC2<br/>Docker / Gunicorn<br/>App-SG"]
+                        end
+
+                        subgraph AZB["AZ B – eu-central-1b<br/>10.0.4.0/24"]
+                            EC2B["🟠 Amazon EC2<br/>Docker / Gunicorn<br/>App-SG"]
+                        end
+
+                    end
+
+                    DB[("🟣 Amazon RDS<br/>PostgreSQL – Single-AZ<br/>DB-SG")]
+                end
             end
-            DB[("RDS PostgreSQL – Single-AZ")]
+
+            subgraph SERVICES["Regionale AWS-Dienste"]
+                ECR["🟠 Amazon ECR<br/>Docker Images"]
+                SECRET["🔴 Secrets Manager<br/>DB-Zugangsdaten"]
+                IAM["🔴 AWS IAM<br/>Rollen und Berechtigungen"]
+                S3["🟢 Amazon S3<br/>Terraform State / Avatare"]
+                CW["🟣 CloudWatch<br/>Monitoring und Alarme"]
+                SNS["🟣 Amazon SNS<br/>E-Mail-Benachrichtigungen"]
+            end
         end
-        ALB -->|HTTP 5000| A
-        ALB -->|HTTP 5000| B
-        A -->|PostgreSQL 5432| DB
-        B -->|PostgreSQL 5432| DB
-        A -. "ausgehend" .-> NAT
-        B -. "ausgehend" .-> NAT
     end
-    NAT --> IGW["Internet Gateway"]
-    IGW -.-> ECR["Amazon ECR"]
-    IGW -.-> SM["AWS Secrets Manager"]
-    GHA["GitHub Actions"] -->|Image Push| ECR
-    GHA -->|OIDC + Terraform| VPC
-    GHA --> STATE["S3 – Terraform State"]
+
+    GITHUB["🐙 GitHub Actions<br/>CI/CD + Terraform"]
+
+    USER -->|HTTPS 443| CF
+    CF -->|HTTP 80| IGW
+    IGW --> ALB
+
+    ALB -->|HTTP 5000| EC2A
+    ALB -->|HTTP 5000| EC2B
+
+    EC2A -->|PostgreSQL 5432| DB
+    EC2B -->|PostgreSQL 5432| DB
+
+    EC2A -.->|Internet| NAT
+    EC2B -.->|Internet| NAT
+
+    NAT -.-> IGW
+    IGW -.-> ECR
+    IGW -.-> SECRET
+
+    IAM -.->|EC2-Rolle| ASG
+
+    ASG -.->|Metriken| CW
+    ALB -.->|Metriken| CW
+    DB -.->|Metriken| CW
+    CW -->|Alarme| SNS
+
+    GITHUB -->|Docker Image Push| ECR
+    GITHUB -.->|OIDC| IAM
+    GITHUB -->|Terraform State| S3
+    GITHUB -.->|Terraform Deployment| ASG
+
+    style AWS fill:#ffffff,stroke:#232f3e,stroke-width:2px
+    style REGION fill:#f8fafc,stroke:#318c9a
+    style VPC fill:#faf5ff,stroke:#8c4fff,stroke-width:2px
+    style PUBLIC fill:#eaf5e5,stroke:#65a30d
+    style PRIVATE fill:#e8f7fa,stroke:#0891b2
+    style ASG fill:#fff4e5,stroke:#ff9900,stroke-dasharray:5 5
+    style AZA fill:#ffffff,stroke:#0891b2
+    style AZB fill:#ffffff,stroke:#0891b2
+    style SERVICES fill:#f8fafc,stroke:#94a3b8
+
+    classDef compute fill:#fff0db,stroke:#ff9900,color:#222
+    classDef network fill:#f1e6ff,stroke:#8c4fff,color:#222
+    classDef security fill:#ffe4e6,stroke:#dd344c,color:#222
+    classDef storage fill:#e5f4dc,stroke:#3f8624,color:#222
+    classDef monitoring fill:#fce7f3,stroke:#db2777,color:#222
+
+    class EC2A,EC2B,NAT,ECR compute
+    class CF,ALB,IGW,DB network
+    class SECRET,IAM security
+    class S3 storage
+    class CW,SNS monitoring
 ```
 
-CloudFront nimmt HTTPS-Anfragen entgegen und leitet sie an den öffentlichen Application Load Balancer weiter. Der ALB verteilt Anfragen auf die App-Instanzen in den privaten Subnetzen. Jede Instanz startet den Container aus ECR über das Launch Template. Die Datenbank ist nicht öffentlich zugänglich. Der ausgehende Internetverkehr der privaten Subnetze läuft über eine einzelne NAT-Instanz und das Internet Gateway.
-
-Die App-Schicht ist auf zwei Availability Zones ausgelegt. Die RDS-Instanz und die NAT-Instanz stellen dagegen jeweils einen Single Point of Failure dar; das Gesamtsystem ist daher nicht vollständig hochverfügbar.
 
 ## Technologien und AWS-Services
 
